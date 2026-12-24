@@ -23,43 +23,45 @@ module.exports = {
   async execute(interaction) {
     await interaction.deferReply();
     const sport = interaction.options.getString('sport');
-    const teamInput = interaction.options.getString('team').toLowerCase();
+    const teamInput = interaction.options.getString('team').toLowerCase().trim();
 
     try {
       const injuries = await fetchInjuries(sport);
       let fullText = `**${sport.toUpperCase()} Injuries**\n\n`;
       let foundTeam = false;
-      let hasInjuries = false;
 
-      injuries.forEach(group => {
-        const teamName = (group.displayName || '').toLowerCase();
-        if (teamName.includes(teamInput) || teamInput.includes(teamName)) {
+      for (const group of injuries) {
+        const teamName = (group.displayName || '').toLowerCase().trim();
+        // More flexible matching
+        if (
+          teamName.includes(teamInput) ||
+          teamInput.includes(teamName) ||
+          teamName.replace(/\s+/g, '') === teamInput.replace(/\s+/g, '')
+        ) {
           foundTeam = true;
           fullText += `**${group.displayName}**\n`;
+
           const list = (group.injuries || []).filter(inj => {
             const status = (inj.status || '').toLowerCase();
-            return status && !status.includes('active');
+            return status && !status.includes('active') && status !== 'healthy';
           });
 
           if (list.length === 0) {
             fullText += '• No injuries currently listed.\n';
           } else {
-            hasInjuries = true;
             list.forEach(inj => {
               const name = inj.athlete?.displayName || 'Unknown';
               const status = inj.status || 'N/A';
-              const comment = (inj.shortComment || '').slice(0, 100);
+              const comment = (inj.shortComment || inj.longComment || '').slice(0, 120);
               fullText += `• **${name}**: ${status}${comment ? ` — ${comment}` : ''}\n`;
             });
           }
           fullText += '\n';
         }
-      });
+      }
 
       if (!foundTeam) {
         fullText += 'No matching team found. Try using the autocomplete suggestions.';
-      } else if (!hasInjuries) {
-        fullText += '*(Team found, but no injuries are currently listed.)*';
       }
 
       await sendPaginated(interaction, fullText);
