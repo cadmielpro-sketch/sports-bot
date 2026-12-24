@@ -11,19 +11,24 @@ async function fetchInjuries(sport) {
       }
     });
 
-    if (!res.ok) {
-      console.error('Injuries fetch failed:', res.status);
-      return [];
-    }
-
+    console.log('Injuries status:', res.status);
     const text = await res.text();
-    if (text.trim().startsWith('<')) {
-      console.error('Injuries returned HTML instead of JSON');
+    console.log('Injuries response start:', text.slice(0, 300));
+
+    if (!res.ok || text.trim().startsWith('<')) {
+      console.error('Bad injuries response');
       return [];
     }
 
     const data = JSON.parse(text);
-    return data.injuries || [];
+
+    // Handle different possible response shapes
+    if (Array.isArray(data)) return data;
+    if (data.injuries && Array.isArray(data.injuries)) return data.injuries;
+    if (data.sports?.[0]?.leagues?.[0]?.teams) return data.sports[0].leagues[0].teams;
+
+    console.log('Unknown injuries shape, keys:', Object.keys(data));
+    return [];
   } catch (err) {
     console.error('fetchInjuries error:', err);
     return [];
