@@ -2,9 +2,32 @@ async function fetchInjuries(sport) {
   const url = sport === 'nfl'
     ? 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries'
     : 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries';
-  const res = await fetch(url);
-  const data = await res.json();
-  return data.injuries || [];
+
+  try {
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; SportsBot/1.0)',
+        'Accept': 'application/json'
+      }
+    });
+
+    if (!res.ok) {
+      console.error('Injuries fetch failed:', res.status);
+      return [];
+    }
+
+    const text = await res.text();
+    if (text.trim().startsWith('<')) {
+      console.error('Injuries returned HTML instead of JSON');
+      return [];
+    }
+
+    const data = JSON.parse(text);
+    return data.injuries || [];
+  } catch (err) {
+    console.error('fetchInjuries error:', err);
+    return [];
+  }
 }
 
 async function searchPlayer(query, sport = 'basketball') {
